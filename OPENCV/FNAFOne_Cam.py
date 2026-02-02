@@ -1,5 +1,5 @@
 from PIL import ImageFont, Image, ImageDraw
-from datetime import datetime
+from datetime import datetime, time
 
 hour = datetime.now().strftime("%I %p").lstrip('0') if datetime.now().hour != 0 else datetime.now().strftime("%I %p")
 night_number = 4
@@ -11,9 +11,22 @@ is_recording = False
 
 import numpy
 import cv2
-vid = cv2.VideoCapture(0)
+
+def open_camera(index):
+    cap = cv2.VideoCapture(index)
+    if not cap.isOpened():
+        print(f"Error: Could not open camera with index {index}")
+        return None
+    return cap
+
+default_cam = 0
+vid = open_camera(default_cam)
 vid.set(3, 1080)
 vid.set(4, 920)
+
+blink_interval = 0.5
+last_blink_time = datetime.now().timestamp()
+show_dot = True
 
 while True:
     ret, frame = vid.read()
@@ -23,16 +36,24 @@ while True:
     position = ((frame_pil.width//2)+(frame_pil.height//6),frame_pil.height-300)
 
     frame_with_overlay = frame_pil.convert("RGBA")
-    frame_with_overlay.paste(overlay_resized, position, overlay_resized)
+    # frame_with_overlay.paste(overlay_resized, position, overlay_resized)
+
 
     draw = ImageDraw.Draw(frame_with_overlay)
     shape = [(10,10),(frame_pil.width - 10, frame_pil.height - 10)]
-    draw.rectangle(shape, outline="white",width=2)
-    draw.ellipse((35, 35, 60, 60), fill = 'red')
+    draw.rectangle(shape, outline="white",width=5)
     font = ImageFont.truetype("LCD_Solid.ttf",32)
-    draw.text((frame_pil.width-80-font.size,font.size-15), f'{hour}', font=font, fill=(255,255,255))
+    draw.text((frame_pil.width-80-font.size,font.size-15), f'{hour}', font=font, fill='white')
     font = ImageFont.truetype("LCD_Solid.ttf",18)
-    draw.text((frame_pil.width-90-font.size,font.size+40), f'Night {night_number}', font=font, fill=(255,255,255))
+    draw.text((frame_pil.width-90-font.size,font.size+40), f'Night {night_number}', font=font, fill='white')
+
+    if is_recording:
+        current_time = datetime.now().timestamp()
+        if current_time - last_blink_time >= blink_interval:
+            show_dot = not show_dot
+            last_blink_time = current_time
+        if show_dot:
+            draw.ellipse((35, 35, 80, 80), fill = 'red')
     
     final_frame = cv2.cvtColor(numpy.array(frame_with_overlay), cv2.COLOR_RGBA2BGR)
 
@@ -40,7 +61,10 @@ while True:
         out.write(final_frame)
     
     cv2.imshow('CameraMonitor',final_frame)
-    if cv2.waitKey(1) == ord('r'):
+
+    key = cv2.waitKey(1) & 0xFF
+
+    if key == ord('r'): # Press R to start/stop recording
         if not is_recording:
             is_recording = True
             # Initialize VideoWriter for recording
@@ -53,8 +77,23 @@ while True:
             out.release()
             out = None
             print("Recording stopped and saved.")
+    
+    if ord('0') <= key <= ord('9'): # Press number keys to switch cameras
+        new_vid = key - ord('0')
 
-    if cv2.waitKey(1) == 13: # ENTER
+        if new_vid != default_cam:
+            new_camera = open_camera(new_vid)
+            if new_camera is not None:
+                vid.release()
+                vid = new_camera
+                default_cam = new_vid
+                vid.set(3, 1080)
+                vid.set(4, 920)
+                print(f"Switched to camera {new_vid}.")
+            else:
+                print(f"Camera {new_vid} not available.")
+
+    if key == ord('q'): # Press Q to quit
         break
 
 vid.release()
