@@ -2,7 +2,8 @@ from PIL import ImageFont, Image, ImageDraw
 from datetime import datetime, time
 
 hour = datetime.now().strftime("%I %p").lstrip('0') if datetime.now().hour != 0 else datetime.now().strftime("%I %p")
-night_number = 4
+night_number = 2
+power = 75
 font = ImageFont.truetype("LCD_Solid.ttf",50)
 CamImg = Image.open("Cam_Map.png").convert("RGBA")
 
@@ -43,10 +44,27 @@ while True:
     shape = [(10,10),(frame_pil.width - 10, frame_pil.height - 10)]
     draw.rectangle(shape, outline="white",width=5)
     font = ImageFont.truetype("LCD_Solid.ttf",32)
-    draw.text((frame_pil.width-80-font.size,font.size-15), f'{hour}', font=font, fill='white')
+    draw.text((frame_pil.width-90-font.size,font.size-10), f'{hour}',
+               font=font, fill='white')
+    draw.text(((frame_pil.width-font.size)*(2/10)+30,(frame_pil.height-font.size)*(9/10)-18), f'{power}',
+              font=font, fill='white')
     font = ImageFont.truetype("LCD_Solid.ttf",18)
-    draw.text((frame_pil.width-90-font.size,font.size+40), f'Night {night_number}', font=font, fill='white')
-
+    draw.text((frame_pil.width-90-font.size,font.size+40), f'Night {night_number}',
+               font=font, fill='white')
+    draw.text(((frame_pil.width-font.size)*(1/10)-30,(frame_pil.height-font.size)*(9/10)-20), f'Power left:    %',
+              font=font, fill='white')
+    draw.text(((frame_pil.width-font.size)*(1/10)-30,(frame_pil.height-font.size)*(9/10)+10), 'Usage:',
+              font=font, fill='white')
+    for i in range(2):
+        draw.rectangle(
+            (
+                ((frame_pil.width-font.size)*(1/10)-25) + 65 + i * 20,  # X start
+                ((frame_pil.height-font.size)*(9/10)+10) - 4,           # Y start
+                ((frame_pil.width-font.size)*(1/10)-25) + 80 + i * 20, # X end
+                ((frame_pil.height-font.size)*(9/10)+10) + 22           # Y end
+            ),
+            fill='lime'
+        )
     if is_recording:
         current_time = datetime.now().timestamp()
         if current_time - last_blink_time >= blink_interval:
@@ -69,7 +87,8 @@ while True:
             is_recording = True
             # Initialize VideoWriter for recording
             fourcc = cv2.VideoWriter_fourcc(*'mp4v')  # Use 'mp4v' codec for .mp4
-            out = cv2.VideoWriter('recording.mp4', fourcc, 20.0, (frame.shape[1], frame.shape[0]))
+            timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+            out = cv2.VideoWriter(f'{timestamp}_recording.mp4', fourcc, 20.0, (frame.shape[1], frame.shape[0]))
             print("Recording started.")
         else:
             is_recording = False

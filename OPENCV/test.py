@@ -1,56 +1,62 @@
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
 import random
+import time
 
-# Function to generate noise pattern using Pillow
-def generate_noise(width, height, noise_level=50):
-    # Create a blank image with random noise
-    noise = Image.new('L', (width, height))
-    pixels = noise.load()
+def fnaf1_static(frame):
+    h, w, _ = frame.shape
 
-    for i in range(width):
-        for j in range(height):
-            pixels[i, j] = random.randint(0, noise_level)
+    # Grayscale
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-    return noise
+    # Strong noise
+    noise = np.random.normal(0, 45, (h, w)).astype(np.int16)
+    static = np.clip(gray.astype(np.int16) + noise, 0, 255).astype(np.uint8)
 
-# Function to overlay noise on a frame
-def add_noise_to_frame(frame, noise, opacity=0.5):
-    # Convert frame to PIL Image
-    frame_pil = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    # Flicker brightness
+    flicker = random.randint(-20, 20)
+    static = cv2.convertScaleAbs(static, alpha=1.0, beta=flicker)
 
-    # Resize noise to match the frame size
-    
-    # Blend the noise with the frame
-    frame_pil = Image.blend(frame_pil, noise.convert('RGB'), opacity)
+    # Thick scanlines
+    for y in range(0, h, 3):
+        static[y:y+1, :] = 0
 
-    # Convert back to OpenCV format (BGR)
-    noisy_frame = cv2.cvtColor(np.array(frame_pil), cv2.COLOR_RGB2BGR)
-    return noisy_frame
+    # Horizontal jitter
+    shift = random.randint(-5, 5)
+    static = np.roll(static, shift, axis=1)
 
-# Start webcam capture
+    # Signal tear (rare)
+    if random.random() < 0.03:
+        tear_y = random.randint(0, h-10)
+        static[tear_y:tear_y+10, :] = np.roll(
+            static[tear_y:tear_y+10, :],
+            random.randint(-30, 30),
+            axis=1
+        )
+
+    return cv2.cvtColor(static, cv2.COLOR_GRAY2BGR)
+
+
 cap = cv2.VideoCapture(0)
 
 while True:
-    # Read a frame from the webcam
     ret, frame = cap.read()
     if not ret:
         break
 
-    # Generate noise
-    noise = generate_noise(frame.shape[1], frame.shape[0], noise_level=100)
+    # Lower FPS like FNAF cameras
+    time.sleep(0.06)
 
-    # Add noise to the frame
-    noisy_frame = add_noise_to_frame(frame, noise, opacity=0.7)
+    frame = fnaf1_static(frame)
+    if random.random() < 0.08: #0.08
+        for _ in range(random.randint(2, 5)):
+            cv2.imshow("FNAF 1 Camera", frame)
+            cv2.waitKey(1)
 
-    # Show the noisy frame
-    cv2.imshow('Noisy Video Feed', noisy_frame)
+    # cv2.imshow("FNAF 1 Camera", frame)
 
-    # Press 'q' to exit
-    if cv2.waitKey(1) & 0xFF == ord('q'):
+    if cv2.waitKey(1) & 0xFF == 27: # ESC
         break
 
-# Release the capture and close all windows
 cap.release()
 cv2.destroyAllWindows()
